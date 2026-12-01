@@ -27,6 +27,8 @@
 
 ## 3. 建立正式簽章金鑰(第一次才做)
 
+> **最新規則以 READFIRST 的 `打包APK.md` 第 3 節為準:金鑰產生後馬上做成 `.txt` 交給使用者存 Google 雲端,沒交出前不准打包正式版。** 雲端電腦會被回收換新,金鑰只留在電腦裡就會遺失。
+
 ```
 keytool -genkeypair -v -keystore release.keystore -alias release \
   -keyalg RSA -keysize 4096 -validity 36500 \
