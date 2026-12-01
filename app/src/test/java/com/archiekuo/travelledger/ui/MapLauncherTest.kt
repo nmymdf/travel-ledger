@@ -26,6 +26,10 @@ class MapLauncherTest {
         assertEquals("nmap://search?query=" + android.net.Uri.encode("廣藏市場") + "&appname=$me", naver[0].dataString)
         val kakao = MapLauncher.intents(NavApp.KAKAO, "景福宮", "", me)
         assertEquals("kakaomap://search?q=" + android.net.Uri.encode("景福宮"), kakao[0].dataString)
+        val amap = MapLauncher.intents(NavApp.AMAP, "外灘", "", me)
+        assertEquals("com.autonavi.minimap", amap[0].`package`)
+        assertEquals("androidamap://poi?sourceApplication=" + android.net.Uri.encode("卡溜趴") + "&keywords=" + android.net.Uri.encode("外灘") + "&dev=0", amap[0].dataString)
+        assertEquals(NavApp.AMAP, NavApp.of("amap"))
         // Each has a fallback that any map app can open.
         assertNull(naver.last().`package`)
         assertEquals("https://maps.app.goo.gl/abc", naver.last().dataString)

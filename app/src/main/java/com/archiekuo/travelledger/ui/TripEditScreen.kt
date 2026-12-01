@@ -170,7 +170,7 @@ fun TripEditScreen(
                 NavApp.entries.forEach { app -> SelectPill(app.label, navApp == app.key, { navApp = app.key }) }
             }
             Text(
-                "行程的「導航」會用這個 App。韓國建議 Naver Map 或 KakaoMap,大眾運輸和步行路線比較準。",
+                "行程的「導航」會用這個 App。韓國建議 Naver Map 或 KakaoMap,中國大陸建議高德地圖,大眾運輸和步行路線比較準。",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 

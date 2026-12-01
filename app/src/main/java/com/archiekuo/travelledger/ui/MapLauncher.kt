@@ -10,7 +10,9 @@ import android.widget.Toast
 enum class NavApp(val key: String, val label: String, val pkg: String) {
     GOOGLE("google", "Google 地圖", "com.google.android.apps.maps"),
     NAVER("naver", "Naver Map", "com.nhn.android.nmap"),
-    KAKAO("kakao", "KakaoMap", "net.daum.android.map");
+    KAKAO("kakao", "KakaoMap", "net.daum.android.map"),
+    /** Mainly mainland China. */
+    AMAP("amap", "高德地圖", "com.autonavi.minimap");
 
     companion object {
         fun of(key: String?): NavApp? = entries.firstOrNull { it.key == key }
@@ -36,9 +38,12 @@ object MapLauncher {
                 Intent.ACTION_VIEW,
                 Uri.parse(link ?: "https://www.google.com/maps/dir/?api=1&destination=" + enc(q)),
             ).setPackage(app.pkg)
-            // Naver and Kakao don't open Google links: search the place by name there.
+            // Naver, Kakao and Amap don't open Google links: search the place by name there.
             NavApp.NAVER -> Intent(Intent.ACTION_VIEW, Uri.parse("nmap://search?query=${enc(q)}&appname=$ownPackage")).setPackage(app.pkg)
             NavApp.KAKAO -> Intent(Intent.ACTION_VIEW, Uri.parse("kakaomap://search?q=${enc(q)}")).setPackage(app.pkg)
+            NavApp.AMAP -> Intent(
+                Intent.ACTION_VIEW, Uri.parse("androidamap://poi?sourceApplication=${enc("卡溜趴")}&keywords=${enc(q)}&dev=0"),
+            ).setPackage(app.pkg)
         }
         return listOfNotNull(specific, generic)
     }

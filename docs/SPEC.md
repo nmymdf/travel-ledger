@@ -247,7 +247,11 @@
 - 記一筆金額可以是 0(有輸入、算出 ≥ 0 即可存;空白或負數不能存)。
 - 計算機上方的拖曳橫槓加大:觸控區 30dp、橫槓 72×6dp、較深的顏色。
 
-## 13.16 iPhone 版移植準備
+## 13.16 v0.10.9
+
+- 導航軟體新增「高德地圖」:`trip.navApp` 值 `"amap"`,用 `androidamap://poi?sourceApplication=卡溜趴&keywords=<名稱或地址>&dev=0`(套件 `com.autonavi.minimap`)以名稱搜尋;沒裝時退回其他地圖。舊版讀到不認得的值會當「每次詢問」。
+
+## 13.17 iPhone 版移植準備
 
 - `docs/IOS_PORT.md`:給 iPhone 那邊 Claude 的交接文件(資料模型、檔案格式與匯入規則、要照搬的邏輯、開發順序、介面規則)。
 - `docs/iPhone版_給家人的步驟.md`:第一次做的人看的操作步驟(Xcode、Claude Code、GitHub、TestFlight)。

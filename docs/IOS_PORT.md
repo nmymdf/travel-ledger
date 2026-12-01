@@ -54,7 +54,7 @@ bundle id 建議 `com.archiekuo.travelledger`。App 顯示名稱「卡溜趴」�
 
 | 表 | 欄位(★ = 跨裝置比對用) |
 |---|---|
-| Trip | id、name、startDate、endDate、homeCurrency("TWD")、budget?、splitEnabled、createdAt、archived、coverPath?、coverTheme?、★uuid、sharedBy?(非空=別人分享來的唯讀副本)、sharedAt?、navApp?("google"/"naver"/"kakao",空=每次詢問) |
+| Trip | id、name、startDate、endDate、homeCurrency("TWD")、budget?、splitEnabled、createdAt、archived、coverPath?、coverTheme?、★uuid、sharedBy?(非空=別人分享來的唯讀副本)、sharedAt?、navApp?("google"/"naver"/"kakao"/"amap",空=每次詢問;不認得的值當每次詢問) |
 | TripCurrencyRate | tripId+currency、rate(1 外幣 = ? TWD)、updatedAt、source |
 | Member | id、tripId、name |
 | Category | id、name、sortOrder、icon(空=依名稱猜)、color(-1=依名稱猜);預設:吃、交通、購物、住宿、景點、其他 |
@@ -149,7 +149,8 @@ iPhone 版也要能**產生** trip、backup、additions 三種檔(plans 只有�
 - Google:`comgooglemaps://?daddr=<名稱或地址>`,沒裝就開 `https://www.google.com/maps/dir/?api=1&destination=<...>`;location 本身是地圖連結時直接開連結。
 - Naver:`nmap://search?query=<...>&appname=<bundle id>`
 - Kakao:`kakaomap://search?q=<...>`
-- 沒裝該 App → 退回 Apple 地圖或 Google 網頁版。`Info.plist` 要加 `LSApplicationQueriesSchemes`:`comgooglemaps`、`nmap`、`kakaomap`。
+- 高德(v0.10.9,`navApp` = `"amap"`):iOS 用 `iosamap://poi?sourceApplication=卡溜趴&name=<...>&dev=0`(以名稱搜尋)。
+- 沒裝該 App → 退回 Apple 地圖或 Google 網頁版。`Info.plist` 要加 `LSApplicationQueriesSchemes`:`comgooglemaps`、`nmap`、`kakaomap`、`iosamap`。
 - 「每次詢問」:Android 是丟一個通用的 `geo:`/連結讓系統選 App;iOS 沒有這種選擇器,建議列出已安裝的地圖讓使用者選(這是 iOS 自己的設計)。
 
 ## 7. 相容測試(一定要做)
