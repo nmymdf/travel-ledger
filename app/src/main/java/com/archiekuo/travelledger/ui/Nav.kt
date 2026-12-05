@@ -60,7 +60,8 @@ fun AppNav(db: AppDatabase, settings: AppSettings, onSettings: (AppSettings) -> 
     }
 
     /** Navigate with the trip's chosen map app. */
-    fun openMap(trip: Trip?, title: String, location: String) = MapLauncher.open(context, NavApp.of(trip?.navApp), title, location)
+    fun openMap(trip: Trip?, title: String, location: String) =
+        MapLauncher.open(context, NavApp.of(trip?.navApp), outgoingText(context, trip, title), outgoingText(context, trip, location))
 
     ImportHost(db, settings.deleteImportedFile) { id ->
         if (id != null) nav.navigate("trip/$id") { popUpTo("trips") }
@@ -428,6 +429,8 @@ private fun TripEditRoute(
     }
     TripEditScreen(
         initial, initialMembers, initialRates, cover, busy,
+        simplifiedChoice = initial?.let { TripPrefs.simplifiedChoice(context, it.uuid) },
+        onSimplified = { uuid, choice -> TripPrefs.setSimplified(context, uuid, choice) },
         onPickCover = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
         onRemoveCover = {
             if (cover != initial?.coverPath) CoverStore.delete(cover) // an unsaved pick; a saved one goes on save

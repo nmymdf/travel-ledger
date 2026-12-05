@@ -4,7 +4,7 @@
 >
 > **檔案格式(.zip)完全沒有變**,iPhone 1.0.0 和現在的 Android 可以照常互傳;以下都是畫面與行為的改動。
 >
-> 最後更新:2026-10-12(Android v0.10.6、電腦行程桌 v1.4)
+> 最後更新:2026-12-05(Android v0.10.10、電腦行程桌 v1.4)
 
 ## 怎麼把這些改動拿到 ios 分支
 
@@ -41,6 +41,7 @@ git merge upstream/claude/confident-volta-6rsegv
 | v0.10.6 | **電腦行程檔到了沒有這趟旅程的手機**:問「這趟旅程是誰記帳?」,選「別人記帳」+ 名字 → 唯讀副本 | 11.A「傳錯檔案的兩種補救」第 1 點 | `TripArchive.importPlans(organizer)`、`PlansImportDialog`、`PlansImportDialogTest` |
 | v0.10.6 | **記帳人收到自己旅程的 kind=trip 檔**:列出對方有、自己沒有的行程與支出讓記帳人勾選加入(不再只拒絕);沒有新項目時提示改用「傳給記帳人」 | 11.A「傳錯檔案的兩種補救」第 2 點 | `TripArchive.readNewItems`/`importNewItems`、`backup/SharingMixupsTest` |
 | v0.10.9 | **導航軟體多「高德地圖」**:`navApp` 新值 `"amap"`(檔案格式的小擴充,舊版當「每次詢問」);iOS 用 `iosamap://poi?...&name=` 搜尋,Info.plist 的 LSApplicationQueriesSchemes 加 `iosamap`;編輯旅程的說明文字加「中國大陸建議高德地圖」 | 6 節「導航」 | `ui/MapLauncher.kt`、`MapLauncherTest` |
+| v0.10.10 | **複製文字**:行程內容的名稱、地點、筆記可長按選取,三處各有「複製」按鈕。**導航和複製用簡體字**:編輯旅程「導航軟體」下方的開關,存在手機本機(不進檔案),沒設定時選高德地圖就是開;開時導航與複製按鈕的文字轉簡體(OpenCC 字表直接用 Android 的 `assets/opencc/tw2cn.txt`) | 6 節「導航和複製用簡體字」、11.H「行程內容頁」 | `logic/Simplified.kt`、`ui/MapLauncher.kt` `TripPrefs`/`outgoingText`、`SimplifiedTest`、`CopyAndSimplifiedTest` |
 | v0.10.8 | 記一筆**金額 0 可以存**(有輸入、結果 ≥ 0;空白或負數不行);計算機上方拖曳調高度的橫槓請做得明顯(Android:觸控 30dp、橫槓 72×6) | 11.F「儲存規則」「計算機」 | `LedgerFlowTest.zeroCanBeSaved`、`ui/Keypad.kt` |
 | v0.10.7 | **鍵盤不能擋住正在輸入的欄位**:記一筆的備註、編輯行程的筆記、編輯旅程下方的欄位(Android 曾經被擋住)。SwiftUI 通常會自動處理,請在真機上確認一次 | — | `ui/KeyboardCoverTest` |
 

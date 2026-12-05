@@ -62,7 +62,7 @@ PLAYWRIGHT_DIR=/opt/node-tools/node_modules node docs/manual/build.mjs  # 說明
 
 ## 目前狀態(更新時改這裡)
 
-- Android **v0.10.9**、電腦行程桌 **v1.4**、iPhone **1.0.0**(送審中)。
+- Android **v0.10.10**、電腦行程桌 **v1.4**、iPhone **1.0.0**(送審中)。
 - 簽章金鑰(指紋 661000B5…,別名 androiddebugkey、密碼 android)2026-12 換電腦時曾遺失,後來爸爸從備份找回;他手上有 `卡溜趴-簽章金鑰.txt`(存 Google 雲端)。若這台電腦沒有金鑰,請他用那個 .txt 設環境變數 `TRAVEL_LEDGER_KEYSTORE_B64`,**不要產生新金鑰**。
 - iPhone 待辦見 `docs/IOS_TODO.md`(其中「非西曆日期錯誤」建議送審前修)。
 - 還沒決定:帳本卡與統計頁「日均」的算法要不要統一。

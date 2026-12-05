@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
@@ -64,21 +65,31 @@ fun ReadOnlyBanner(trip: Trip, pendingCount: Int, onSend: () -> Unit, modifier: 
 }
 
 @Composable
-private fun DetailLine(icon: ImageVector, label: String, value: String) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun DetailLine(icon: ImageVector, label: String, value: String, onCopy: (() -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = if (onCopy != null) 4.dp else 14.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.width(12.dp))
         Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(72.dp))
-        LinkText(value, Modifier.weight(1f))
+        // Long-press selects the text to copy part of it (as written); the copy button takes all of it.
+        Box(Modifier.weight(1f)) { SelectionContainer { LinkText(value, Modifier.fillMaxWidth()) } }
+        if (onCopy != null) CopyButton(label, onCopy)
+    }
+}
+
+/** Copies a field, e.g. to paste the place into 滴滴. */
+@Composable
+private fun CopyButton(label: String, onCopy: () -> Unit) {
+    IconButton(onCopy, Modifier.size(44.dp)) {
+        Icon(Icons.Rounded.ContentCopy, "複製$label", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
     }
 }
 
 @Composable
-private fun DetailCard(lines: List<Triple<ImageVector, String, String>>) {
+private fun DetailCard(lines: List<Triple<ImageVector, String, String>>, onCopy: ((label: String, value: String) -> Unit)? = null, copyable: Set<String> = emptySet()) {
     LedgerCard(Modifier.fillMaxWidth(), padding = PaddingValues(vertical = 2.dp)) {
         lines.forEachIndexed { i, (icon, label, value) ->
             if (i > 0) HorizontalDivider(Modifier.padding(start = 50.dp), color = ledger.hairline)
-            DetailLine(icon, label, value)
+            DetailLine(icon, label, value, onCopy?.takeIf { label in copyable }?.let { copy -> { copy(label, value) } })
         }
     }
 }
@@ -185,6 +196,9 @@ fun PlanViewScreen(
         val category = categories.firstOrNull { it.id == p.categoryId }
         val style = categoryStyle(category?.name, category?.icon, category?.color)
         val done = p.status == PlanStatus.DONE
+        val context = androidx.compose.ui.platform.LocalContext.current
+        // 導航和複製用簡體字: what is copied is converted when the trip asks for it; what is stored stays as written.
+        fun copy(label: String, value: String) = copyText(context, label, outgoingText(context, t, value))
         Column(
             Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -194,7 +208,7 @@ fun PlanViewScreen(
                     IconTile(style.icon, style.color, size = 48.dp, corner = 14.dp)
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(p.title, style = MaterialTheme.typography.titleLarge)
+                        SelectionContainer { Text(p.title, style = MaterialTheme.typography.titleLarge) }
                         Text(
                             (p.date?.let { "Day ${it - t.startDate + 1} · ${fmtShortDate(it)}" } ?: "待排") + (p.minuteOfDay?.let { " · ${fmtTime(it)}" } ?: ""),
                             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -209,6 +223,7 @@ fun PlanViewScreen(
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                    CopyButton("名稱") { copy("名稱", p.title) }
                 }
             }
 
@@ -221,17 +236,18 @@ fun PlanViewScreen(
                 if (p.location.isNotBlank()) add(Triple(Icons.Rounded.Place, "地點", p.location))
                 if (spent > 0) add(Triple(Icons.Rounded.ReceiptLong, "已花", fmtMoney(spent)))
             }
-            if (lines.isNotEmpty()) DetailCard(lines)
+            if (lines.isNotEmpty()) DetailCard(lines, onCopy = ::copy, copyable = setOf("地點"))
 
             if (p.note.isNotBlank()) {
                 LedgerCard(Modifier.fillMaxWidth(), padding = PaddingValues(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.Notes, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.width(8.dp))
-                        Text("筆記", style = MaterialTheme.typography.titleSmall)
+                        Text("筆記", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                        CopyButton("筆記") { copy("筆記", p.note) }
                     }
                     Spacer(Modifier.height(6.dp))
-                    LinkText(p.note)
+                    SelectionContainer { LinkText(p.note) }
                     if (canEdit && p.note.lines().count { it.isNotBlank() } >= 2) {
                         Spacer(Modifier.height(10.dp))
                         OutlinedButton({ splitting = true }, Modifier.fillMaxWidth().heightIn(min = 46.dp), shape = RoundedCornerShape(14.dp)) {

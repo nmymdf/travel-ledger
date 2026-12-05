@@ -62,3 +62,42 @@ object MapLauncher {
         Toast.makeText(context, "找不到地圖 App", Toast.LENGTH_SHORT).show()
     }
 }
+
+/**
+ * Per-trip choice, kept on this phone only (not in the trip or its shared file): turn names and addresses into
+ * Simplified Chinese when navigating and when copying them (for apps used in mainland China). Unset follows the
+ * navigation app: on for 高德地圖.
+ */
+object TripPrefs {
+    private const val FILE = "trip_prefs"
+    private fun key(uuid: String) = "simplified_$uuid"
+
+    /** What was chosen for this trip, or null when it follows the default. */
+    fun simplifiedChoice(context: Context, uuid: String): Boolean? {
+        val p = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        return if (p.contains(key(uuid))) p.getBoolean(key(uuid), false) else null
+    }
+
+    fun setSimplified(context: Context, uuid: String, choice: Boolean?) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().apply {
+            if (choice == null) remove(key(uuid)) else putBoolean(key(uuid), choice)
+        }.apply()
+    }
+
+    fun simplified(context: Context, trip: com.archiekuo.travelledger.data.Trip?): Boolean =
+        trip != null && simplifiedOrDefault(simplifiedChoice(context, trip.uuid), trip.navApp)
+}
+
+/** The choice if made, otherwise on for 高德地圖. */
+fun simplifiedOrDefault(choice: Boolean?, navApp: String?): Boolean = choice ?: (navApp == NavApp.AMAP.key)
+
+/** Text as it should leave the app for [trip]: converted to Simplified when the trip asks for it. */
+fun outgoingText(context: Context, trip: com.archiekuo.travelledger.data.Trip?, text: String): String =
+    if (text.isNotEmpty() && TripPrefs.simplified(context, trip)) com.archiekuo.travelledger.logic.Simplified.convert(context, text) else text
+
+/** Puts [text] on the clipboard, e.g. to paste a place into 滴滴. */
+fun copyText(context: Context, label: String, text: String) {
+    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+    cm.setPrimaryClip(android.content.ClipData.newPlainText(label, text))
+    Toast.makeText(context, "已複製$label", Toast.LENGTH_SHORT).show()
+}

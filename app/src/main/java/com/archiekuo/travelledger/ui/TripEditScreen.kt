@@ -70,11 +70,16 @@ fun TripEditScreen(
     onBack: () -> Unit,
     onSave: (Trip, List<String>, List<TripCurrencyRate>) -> Unit,
     today: LocalDate = LocalDate.now(),
+    /** 導航和複製用簡體字 as chosen for this trip; null follows the navigation app (on for 高德地圖). */
+    simplifiedChoice: Boolean? = null,
+    /** Saved with the trip (by its uuid), on this phone only. */
+    onSimplified: (uuid: String, choice: Boolean?) -> Unit = { _, _ -> },
 ) {
     var name by rememberSaveable { mutableStateOf(initial?.name ?: "") }
     var budget by rememberSaveable { mutableStateOf(initial?.budget?.let { fmtNumber(it) } ?: "") }
     var split by rememberSaveable { mutableStateOf(initial?.splitEnabled ?: false) }
     var navApp by rememberSaveable { mutableStateOf(initial?.navApp) }
+    var simplified by rememberSaveable { mutableStateOf(simplifiedChoice) }
     var theme by rememberSaveable { mutableStateOf(initial?.coverTheme) }
     val members = remember { mutableStateListOf<String>().apply { addAll(initialMembers) } }
     val rates = remember { mutableStateListOf<Pair<String, String>>().apply { addAll(initialRates.map { it.currency to fmtNumber(it.rate) }) } }
@@ -91,6 +96,7 @@ fun TripEditScreen(
             navApp = navApp,
         )
         val r = rates.mapNotNull { (c, v) -> v.toDoubleOrNull()?.takeIf { it > 0 }?.let { TripCurrencyRate(trip.id, c, it) } }
+        onSimplified(trip.uuid, simplified)
         onSave(trip, members.toList(), r)
     }
 
@@ -173,6 +179,21 @@ fun TripEditScreen(
                 "行程的「導航」會用這個 App。韓國建議 Naver Map 或 KakaoMap,中國大陸建議高德地圖,大眾運輸和步行路線比較準。",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            val simplifiedOn = simplifiedOrDefault(simplified, navApp)
+            Row(
+                Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable { simplified = !simplifiedOn }.padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("導航和複製用簡體字", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "存的內容還是繁體;按「導航」或「複製」時才轉成簡體,大陸的地圖、滴滴比較搜得到。選高德地圖時預設打開。",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                Switch(simplifiedOn, { simplified = it })
+            }
 
             SectionHeader("預設匯率") {
                 Text("1 外幣 = ? 新台幣", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
