@@ -13,6 +13,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -73,6 +75,19 @@ private fun DetailLine(icon: ImageVector, label: String, value: String, onCopy: 
         // Long-press selects the text to copy part of it (as written); the copy button takes all of it.
         Box(Modifier.weight(1f)) { SelectionContainer { LinkText(value, Modifier.fillMaxWidth()) } }
         if (onCopy != null) CopyButton(label, onCopy)
+    }
+}
+
+/** 「簡」: copy and navigate with Simplified Chinese (for 高德地圖, 滴滴). Highlighted when on. */
+@Composable
+private fun SimplifiedToggle(on: Boolean, onChange: (Boolean) -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    IconToggleButton(
+        on, onChange,
+        Modifier.semantics { contentDescription = if (on) "導航和複製用簡體字:開" else "導航和複製用簡體字:關" },
+        colors = IconButtonDefaults.iconToggleButtonColors(checkedContainerColor = cs.primary, checkedContentColor = cs.onPrimary),
+    ) {
+        Text("簡", style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, softWrap = false)
     }
 }
 
@@ -177,12 +192,20 @@ fun PlanViewScreen(
     var confirmDelete by remember { mutableStateOf(false) }
     var viewing by remember { mutableStateOf<Int?>(null) }
     var splitting by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    // 導航和複製用簡體字 for this trip, switchable right here (also on a trip someone shared, which has no 編輯旅程).
+    var simplified by remember(trip?.uuid) { mutableStateOf(TripPrefs.simplified(context, trip)) }
+    val copy = rememberCopier(trip, simplified)
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             AppTopBar(
                 "行程", subtitle = trip?.name, onBack = actions.back,
                 actions = {
+                    if (trip != null && item != null) SimplifiedToggle(simplified) {
+                        simplified = it
+                        TripPrefs.setSimplified(context, trip.uuid, it)
+                    }
                     if (canEdit && item != null) {
                         IconButton(actions.edit) { Icon(Icons.Rounded.Edit, "編輯") }
                         IconButton({ confirmDelete = true }) { Icon(Icons.Rounded.DeleteOutline, "刪除") }
@@ -196,9 +219,6 @@ fun PlanViewScreen(
         val category = categories.firstOrNull { it.id == p.categoryId }
         val style = categoryStyle(category?.name, category?.icon, category?.color)
         val done = p.status == PlanStatus.DONE
-        val context = androidx.compose.ui.platform.LocalContext.current
-        // 導航和複製用簡體字: what is copied is converted when the trip asks for it; what is stored stays as written.
-        fun copy(label: String, value: String) = copyText(context, label, outgoingText(context, t, value))
         Column(
             Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -236,7 +256,7 @@ fun PlanViewScreen(
                 if (p.location.isNotBlank()) add(Triple(Icons.Rounded.Place, "地點", p.location))
                 if (spent > 0) add(Triple(Icons.Rounded.ReceiptLong, "已花", fmtMoney(spent)))
             }
-            if (lines.isNotEmpty()) DetailCard(lines, onCopy = ::copy, copyable = setOf("地點"))
+            if (lines.isNotEmpty()) DetailCard(lines, onCopy = copy, copyable = setOf("地點"))
 
             if (p.note.isNotBlank()) {
                 LedgerCard(Modifier.fillMaxWidth(), padding = PaddingValues(14.dp)) {

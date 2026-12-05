@@ -51,8 +51,8 @@ android {
         targetSdk = 35
         // Personal phone is 64-bit ARM; keeps the bundled OCR native libraries small.
         ndk { abiFilters += "arm64-v8a" }
-        versionCode = 28
-        versionName = "0.10.10"
+        versionCode = 29
+        versionName = "0.10.11"
     }
 
     signingConfigs {

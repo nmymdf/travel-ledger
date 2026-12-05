@@ -94,10 +94,3 @@ fun simplifiedOrDefault(choice: Boolean?, navApp: String?): Boolean = choice ?: 
 /** Text as it should leave the app for [trip]: converted to Simplified when the trip asks for it. */
 fun outgoingText(context: Context, trip: com.archiekuo.travelledger.data.Trip?, text: String): String =
     if (text.isNotEmpty() && TripPrefs.simplified(context, trip)) com.archiekuo.travelledger.logic.Simplified.convert(context, text) else text
-
-/** Puts [text] on the clipboard, e.g. to paste a place into 滴滴. */
-fun copyText(context: Context, label: String, text: String) {
-    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-    cm.setPrimaryClip(android.content.ClipData.newPlainText(label, text))
-    Toast.makeText(context, "已複製$label", Toast.LENGTH_SHORT).show()
-}

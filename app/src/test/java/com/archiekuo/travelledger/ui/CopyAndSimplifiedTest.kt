@@ -19,6 +19,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import com.archiekuo.travelledger.data.Category
@@ -243,5 +245,110 @@ class CopyAndSimplifiedTest {
         // And the app reads it back as on (高德地圖, not chosen).
         TripPrefs.setSimplified(context, saved.single().first, saved.single().second)
         assertTrue(TripPrefs.simplified(context, trips.single()))
+    }
+
+    // ---- v0.10.10 follow-up: 「簡」 on the plan, what was copied is shown, pick a line, 當日筆記 ----
+
+    private fun toast(): String? = org.robolectric.shadows.ShadowToast.getTextOfLatestToast()
+
+    @Test fun toastShowsWhatWasCopied() {
+        show(Trip(1, "上海", 19884, 19889, navApp = "amap"))
+        copy("名稱")
+        assertEquals("已複製:外滩观光隧道", toast())
+    }
+
+    @Test fun simplifiedToggleOnThePlan() {
+        val trip = Trip(1, "上海", 19884, 19889, navApp = "google")
+        show(trip)
+        rule.onNodeWithContentDescription("導航和複製用簡體字:關").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("導航和複製用簡體字:開").assertExists()
+        assertEquals(true, TripPrefs.simplifiedChoice(context, trip.uuid)) // kept for this trip, and used by 導航
+        assertEquals("外滩", outgoingText(context, trip, "外灘"))
+        copy("名稱")
+        assertEquals("外滩观光隧道", clip())
+        rule.onNodeWithContentDescription("導航和複製用簡體字:開").performClick()
+        rule.waitForIdle()
+        assertEquals(false, TripPrefs.simplifiedChoice(context, trip.uuid))
+        copy("名稱")
+        assertEquals("外灘觀光隧道", clip())
+    }
+
+    @Test fun simplifiedToggleOnASharedTrip() {
+        // A trip someone shared has no 編輯旅程, so the plan is where to switch it.
+        val trip = Trip(1, "上海", 19884, 19889, sharedBy = "小美")
+        rule.setContent { AppTheme { PlanViewScreen(plan, trip, categories, emptyList(), false, PlanViewActions()) } }
+        rule.onNodeWithContentDescription("導航和複製用簡體字:關").performClick()
+        rule.waitForIdle()
+        copy("地點")
+        assertEquals("上海市黄浦区中山东一路", clip())
+    }
+
+    private val list = "1. 外灘\n2、豫園 上海市黃浦區安仁街137號\n\n・南翔饅頭店"
+
+    @Test fun pickOneLineOfANote() {
+        show(Trip(1, "上海", 19884, 19889, navApp = "amap"), plan.copy(note = list))
+        copy("筆記")
+        rule.onNodeWithText("複製筆記:要哪一段?").assertExists()
+        // Shown as they will be copied: Simplified, without the list markers.
+        rule.onNodeWithText("外滩").assertExists()
+        rule.onNodeWithText("豫园 上海市黄浦区安仁街137号").assertExists()
+        rule.onNodeWithText("南翔馒头店").performClick()
+        rule.waitForIdle()
+        assertEquals("南翔馒头店", clip())
+        rule.onNodeWithText("複製筆記:要哪一段?").assertDoesNotExist()
+
+        copy("筆記")
+        rule.onNodeWithText("全部").performClick()
+        rule.waitForIdle()
+        assertEquals("1. 外滩\n2、豫园 上海市黄浦区安仁街137号\n\n・南翔馒头店", clip())
+
+        copy("筆記")
+        rule.onNodeWithText("取消").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("複製筆記:要哪一段?").assertDoesNotExist()
+    }
+
+    @Test fun pickOneLineAsWrittenOnOtherTrips() {
+        show(Trip(1, "首爾", 19884, 19889, navApp = "naver"), plan.copy(note = list))
+        copy("筆記")
+        rule.onNodeWithText("豫園 上海市黃浦區安仁街137號").performClick()
+        rule.waitForIdle()
+        assertEquals("豫園 上海市黃浦區安仁街137號", clip())
+    }
+
+    @Test fun piecesOfAText() {
+        assertEquals(listOf("外灘", "豫園 上海市黃浦區安仁街137號", "南翔饅頭店"), copyPieces(list))
+        assertEquals(listOf("外灘"), copyPieces("  外灘  "))
+        assertEquals(listOf("A", "B", "C", "D", "E", "F", "G"), copyPieces("(1) A\n3) B\n- C\n* D\n● E\n10. F\n• G"))
+        // Not list markers: dates, numbered exits, prices.
+        assertEquals(listOf("2024.6.1 出發", "3號出口", "1.5 公里", "80 元"), copyPieces("2024.6.1 出發\n3號出口\n1.5 公里\n80 元"))
+        assertEquals(listOf("外灘"), copyPieces("外灘\n外灘")) // the same line once
+        assertEquals(emptyList<String>(), copyPieces("\n  \n"))
+    }
+
+    @Test fun dayNoteCopies() {
+        val trip = Trip(1, "上海", 19884, 19889, navApp = "amap")
+        var text by androidx.compose.runtime.mutableStateOf("明天早上 8 點飯店大廳集合")
+        rule.setContent { AppTheme { DayNoteCard(text, startOpen = true, canEdit = true, trip = trip) {} } }
+        rule.onNodeWithContentDescription("複製當日筆記").performClick()
+        rule.waitForIdle()
+        assertEquals("明天早上 8 点饭店大厅集合", clip())
+
+        text = list
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("複製當日筆記").performClick()
+        rule.onNodeWithText("外滩").performClick()
+        rule.waitForIdle()
+        assertEquals("外滩", clip())
+    }
+
+    @Test fun dayNoteOnASharedTripCopiesToo() {
+        val trip = Trip(1, "首爾", 19884, 19889, sharedBy = "小美")
+        rule.setContent { AppTheme { DayNoteCard("明洞餃子", startOpen = true, canEdit = false, trip = trip) {} } }
+        rule.onNodeWithContentDescription("編輯當日筆記").assertDoesNotExist()
+        rule.onNodeWithContentDescription("複製當日筆記").performClick()
+        rule.waitForIdle()
+        assertEquals("明洞餃子", clip())
     }
 }

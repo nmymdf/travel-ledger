@@ -2,6 +2,8 @@
 
 package com.archiekuo.travelledger.ui
 
+import androidx.compose.foundation.text.selection.SelectionContainer
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -70,7 +72,7 @@ fun TodayTab(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 40.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        actions.dayNotes[t]?.let { note -> item { DayNoteCard(note, startOpen = true, canEdit = !actions.readOnly) { actions.editDayNote(t) } } }
+        actions.dayNotes[t]?.let { note -> item { DayNoteCard(note, startOpen = true, canEdit = !actions.readOnly, trip = trip) { actions.editDayNote(t) } } }
         when {
             t < trip.startDate -> beforeTrip(trip, plans, expenses, t, actions, onTab)
             t > trip.endDate -> afterTrip(trip, plans, expenses, onTab, actions)
@@ -268,7 +270,7 @@ fun PlanTab(trip: Trip, plans: List<PlanRow>, pad: PaddingValues, actions: TripA
             val looseNote = actions.dayNotes[UNSCHEDULED_DAY]
             if (unscheduled.isNotEmpty() || looseNote != null) {
                 item { SectionHeader("待排 · ${unscheduled.size} 項") }
-                looseNote?.let { n -> item { DayNoteCard(n, canEdit = !actions.readOnly) { actions.editDayNote(UNSCHEDULED_DAY) } } }
+                looseNote?.let { n -> item { DayNoteCard(n, canEdit = !actions.readOnly, trip = trip) { actions.editDayNote(UNSCHEDULED_DAY) } } }
                 if (unscheduled.isNotEmpty()) item { PlanCard(unscheduled, trip, showDate = false, withActions = false, actions = actions) }
             }
             for (day in trip.startDate..trip.endDate) {
@@ -288,7 +290,7 @@ fun PlanTab(trip: Trip, plans: List<PlanRow>, pad: PaddingValues, actions: TripA
                         SmallAdd("加入") { actions.addPlan(day) }
                     }
                 }
-                actions.dayNotes[day]?.let { n -> item(key = "n$day") { DayNoteCard(n, canEdit = !actions.readOnly) { actions.editDayNote(day) } } }
+                actions.dayNotes[day]?.let { n -> item(key = "n$day") { DayNoteCard(n, canEdit = !actions.readOnly, trip = trip) { actions.editDayNote(day) } } }
                 item(key = "c$day") {
                     if (rows.isEmpty()) {
                         Text("還沒有安排", style = MaterialTheme.typography.bodyMedium, color = ledger.textMuted, modifier = Modifier.padding(start = 4.dp))
@@ -725,7 +727,8 @@ fun SplitNoteDialog(source: PlanItem, categories: List<Category>, onDismiss: () 
  * Long notes moved here when a plan item was split stay readable for comparing.
  */
 @Composable
-fun DayNoteCard(text: String, startOpen: Boolean = false, canEdit: Boolean, onEdit: () -> Unit) {
+fun DayNoteCard(text: String, startOpen: Boolean = false, canEdit: Boolean, trip: Trip? = null, onEdit: () -> Unit) {
+    val copy = rememberCopier(trip)
     var open by rememberSaveable(text) { mutableStateOf(startOpen || text.lines().size <= 2) }
     val cs = MaterialTheme.colorScheme
     Column(
@@ -739,12 +742,14 @@ fun DayNoteCard(text: String, startOpen: Boolean = false, canEdit: Boolean, onEd
                 if (open) "當日筆記" else "當日筆記 · " + text.lineSequence().first { it.isNotBlank() }.trim(),
                 style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
             )
+            IconButton({ copy("當日筆記", text) }, Modifier.size(40.dp)) { Icon(Icons.Rounded.ContentCopy, "複製當日筆記", Modifier.size(18.dp), tint = cs.primary) }
             if (canEdit) IconButton(onEdit, Modifier.size(40.dp)) { Icon(Icons.Rounded.Edit, "編輯當日筆記", Modifier.size(18.dp), tint = cs.onSurfaceVariant) }
             Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, if (open) "收起" else "展開", tint = cs.onSurfaceVariant)
             Spacer(Modifier.width(6.dp))
         }
         if (open) {
-            LinkText(text, Modifier.padding(top = 4.dp, end = 10.dp), style = MaterialTheme.typography.bodyMedium.copy(color = cs.onSurface))
+            // Long-press selects part of it to copy (as written).
+            SelectionContainer { LinkText(text, Modifier.padding(top = 4.dp, end = 10.dp), style = MaterialTheme.typography.bodyMedium.copy(color = cs.onSurface)) }
         }
     }
 }
