@@ -266,7 +266,13 @@
 - 當日筆記:標題列多一個複製按鈕(唯讀旅程也有),文字可長按選取。
 - 程式:`ui/Copy.kt`(`copyPieces`、`copyText`、`rememberCopier`、`CopyChoiceDialog`)。
 
-## 13.19 iPhone 版移植準備
+## 13.19 v0.10.12:長按複製也轉簡體、當日筆記也有「簡」
+
+- 長按文字選取後,按手機跳出的「複製」也會照「簡」轉換,並顯示「已複製:…」(之前只有複製圖示會轉,使用者在中國實際用的是長按複製)。做法:選取區塊(`CopySelection`)提供自己的 `LocalClipboardManager`,把 `setText` 轉給 `copyText`。
+- 當日筆記標題列也有「簡」,和行程內容的是同一個設定(`TripPrefs.changes` 讓所有「簡」一起更新)。
+- 「要哪一段?」上方加一行說明:點一行就複製那一行;只要幾個字就取消後長按選取。
+
+## 13.20 iPhone 版移植準備
 
 - `docs/IOS_PORT.md`:給 iPhone 那邊 Claude 的交接文件(資料模型、檔案格式與匯入規則、要照搬的邏輯、開發順序、介面規則)。
 - `docs/iPhone版_給家人的步驟.md`:第一次做的人看的操作步驟(Xcode、Claude Code、GitHub、TestFlight)。

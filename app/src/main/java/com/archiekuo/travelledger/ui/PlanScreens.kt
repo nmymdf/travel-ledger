@@ -728,7 +728,8 @@ fun SplitNoteDialog(source: PlanItem, categories: List<Category>, onDismiss: () 
  */
 @Composable
 fun DayNoteCard(text: String, startOpen: Boolean = false, canEdit: Boolean, trip: Trip? = null, onEdit: () -> Unit) {
-    val copy = rememberCopier(trip)
+    val simplified = simplifiedFor(trip)
+    val copy = rememberCopier(trip, simplified)
     var open by rememberSaveable(text) { mutableStateOf(startOpen || text.lines().size <= 2) }
     val cs = MaterialTheme.colorScheme
     Column(
@@ -742,6 +743,7 @@ fun DayNoteCard(text: String, startOpen: Boolean = false, canEdit: Boolean, trip
                 if (open) "當日筆記" else "當日筆記 · " + text.lineSequence().first { it.isNotBlank() }.trim(),
                 style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
             )
+            if (trip != null) SimplifiedToggle(trip, Modifier.size(40.dp))
             IconButton({ copy("當日筆記", text) }, Modifier.size(40.dp)) { Icon(Icons.Rounded.ContentCopy, "複製當日筆記", Modifier.size(18.dp), tint = cs.primary) }
             if (canEdit) IconButton(onEdit, Modifier.size(40.dp)) { Icon(Icons.Rounded.Edit, "編輯當日筆記", Modifier.size(18.dp), tint = cs.onSurfaceVariant) }
             Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, if (open) "收起" else "展開", tint = cs.onSurfaceVariant)
@@ -749,7 +751,7 @@ fun DayNoteCard(text: String, startOpen: Boolean = false, canEdit: Boolean, trip
         }
         if (open) {
             // Long-press selects part of it to copy (as written).
-            SelectionContainer { LinkText(text, Modifier.padding(top = 4.dp, end = 10.dp), style = MaterialTheme.typography.bodyMedium.copy(color = cs.onSurface)) }
+            CopySelection(simplified) { LinkText(text, Modifier.padding(top = 4.dp, end = 10.dp), style = MaterialTheme.typography.bodyMedium.copy(color = cs.onSurface)) }
         }
     }
 }

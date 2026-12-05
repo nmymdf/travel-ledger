@@ -9,7 +9,17 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.IconToggleButton
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.ClipboardManager
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -73,6 +83,48 @@ fun rememberCopier(trip: Trip?, simplified: Boolean? = null): (label: String, te
     }
 }
 
+/** This trip's 導航和複製用簡體字, kept up to date when it is switched anywhere. */
+@Composable
+fun simplifiedFor(trip: Trip?): Boolean {
+    TripPrefs.changes.intValue // read so a switch elsewhere updates this screen
+    return TripPrefs.simplified(LocalContext.current, trip)
+}
+
+/** 「簡」: copy and navigate with Simplified Chinese (for 高德地圖, 滴滴). Filled when on; the same setting everywhere. */
+@Composable
+fun SimplifiedToggle(trip: Trip, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val on = simplifiedFor(trip)
+    val cs = MaterialTheme.colorScheme
+    IconToggleButton(
+        on, { TripPrefs.setSimplified(context, trip.uuid, it) },
+        modifier.semantics { contentDescription = if (on) "導航和複製用簡體字:開" else "導航和複製用簡體字:關" },
+        colors = IconButtonDefaults.iconToggleButtonColors(checkedContainerColor = cs.primary, checkedContentColor = cs.onPrimary),
+    ) {
+        Text("簡", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, softWrap = false)
+    }
+}
+
+/**
+ * Text that can be long-pressed to select part of it. The phone's own 「複製」 on the selection goes through
+ * [copyText] too: converted to Simplified when [simplified], and the copied text is shown.
+ */
+@Composable
+fun CopySelection(simplified: Boolean, content: @Composable () -> Unit) {
+    val context = LocalContext.current
+    val base = LocalClipboardManager.current
+    val currentSimplified by rememberUpdatedState(simplified)
+    val clipboard = remember(base, context) {
+        object : ClipboardManager by base {
+            override fun setText(annotatedString: AnnotatedString) {
+                val text = annotatedString.text
+                copyText(context, "文字", if (currentSimplified && text.isNotEmpty()) Simplified.convert(context, text) else text)
+            }
+        }
+    }
+    CompositionLocalProvider(LocalClipboardManager provides clipboard) { SelectionContainer(content = content) }
+}
+
 /** "要複製哪一段?": the first choice is all of it, then each line. */
 @Composable
 internal fun CopyChoiceDialog(label: String, choices: List<String>, onDismiss: () -> Unit, onPick: (String) -> Unit) {
@@ -81,6 +133,11 @@ internal fun CopyChoiceDialog(label: String, choices: List<String>, onDismiss: (
         title = { Text("複製$label:要哪一段?") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(
+                    "點一行就複製那一行。只要其中幾個字:按「取消」,再長按文字、拖曳選取後按「複製」。",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 6.dp),
+                )
                 choices.forEachIndexed { i, choice ->
                     if (i > 0) HorizontalDivider()
                     Column(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { onPick(choice) }.padding(vertical = 10.dp)) {

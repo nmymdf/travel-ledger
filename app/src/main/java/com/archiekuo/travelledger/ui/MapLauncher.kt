@@ -72,6 +72,9 @@ object TripPrefs {
     private const val FILE = "trip_prefs"
     private fun key(uuid: String) = "simplified_$uuid"
 
+    /** Bumped on every change, so screens showing the setting (the 「簡」 buttons) update together. */
+    internal val changes = androidx.compose.runtime.mutableIntStateOf(0)
+
     /** What was chosen for this trip, or null when it follows the default. */
     fun simplifiedChoice(context: Context, uuid: String): Boolean? {
         val p = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
@@ -82,6 +85,7 @@ object TripPrefs {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().apply {
             if (choice == null) remove(key(uuid)) else putBoolean(key(uuid), choice)
         }.apply()
+        changes.intValue++
     }
 
     fun simplified(context: Context, trip: com.archiekuo.travelledger.data.Trip?): Boolean =

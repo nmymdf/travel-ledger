@@ -67,27 +67,14 @@ fun ReadOnlyBanner(trip: Trip, pendingCount: Int, onSend: () -> Unit, modifier: 
 }
 
 @Composable
-private fun DetailLine(icon: ImageVector, label: String, value: String, onCopy: (() -> Unit)? = null) {
+private fun DetailLine(icon: ImageVector, label: String, value: String, onCopy: (() -> Unit)? = null, simplified: Boolean = false) {
     Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = if (onCopy != null) 4.dp else 14.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.width(12.dp))
         Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(72.dp))
         // Long-press selects the text to copy part of it (as written); the copy button takes all of it.
-        Box(Modifier.weight(1f)) { SelectionContainer { LinkText(value, Modifier.fillMaxWidth()) } }
+        Box(Modifier.weight(1f)) { CopySelection(simplified) { LinkText(value, Modifier.fillMaxWidth()) } }
         if (onCopy != null) CopyButton(label, onCopy)
-    }
-}
-
-/** 「簡」: copy and navigate with Simplified Chinese (for 高德地圖, 滴滴). Highlighted when on. */
-@Composable
-private fun SimplifiedToggle(on: Boolean, onChange: (Boolean) -> Unit) {
-    val cs = MaterialTheme.colorScheme
-    IconToggleButton(
-        on, onChange,
-        Modifier.semantics { contentDescription = if (on) "導航和複製用簡體字:開" else "導航和複製用簡體字:關" },
-        colors = IconButtonDefaults.iconToggleButtonColors(checkedContainerColor = cs.primary, checkedContentColor = cs.onPrimary),
-    ) {
-        Text("簡", style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, softWrap = false)
     }
 }
 
@@ -100,11 +87,11 @@ private fun CopyButton(label: String, onCopy: () -> Unit) {
 }
 
 @Composable
-private fun DetailCard(lines: List<Triple<ImageVector, String, String>>, onCopy: ((label: String, value: String) -> Unit)? = null, copyable: Set<String> = emptySet()) {
+private fun DetailCard(lines: List<Triple<ImageVector, String, String>>, onCopy: ((label: String, value: String) -> Unit)? = null, copyable: Set<String> = emptySet(), simplified: Boolean = false) {
     LedgerCard(Modifier.fillMaxWidth(), padding = PaddingValues(vertical = 2.dp)) {
         lines.forEachIndexed { i, (icon, label, value) ->
             if (i > 0) HorizontalDivider(Modifier.padding(start = 50.dp), color = ledger.hairline)
-            DetailLine(icon, label, value, onCopy?.takeIf { label in copyable }?.let { copy -> { copy(label, value) } })
+            DetailLine(icon, label, value, onCopy?.takeIf { label in copyable }?.let { copy -> { copy(label, value) } }, simplified)
         }
     }
 }
@@ -194,7 +181,7 @@ fun PlanViewScreen(
     var splitting by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
     // 導航和複製用簡體字 for this trip, switchable right here (also on a trip someone shared, which has no 編輯旅程).
-    var simplified by remember(trip?.uuid) { mutableStateOf(TripPrefs.simplified(context, trip)) }
+    val simplified = simplifiedFor(trip)
     val copy = rememberCopier(trip, simplified)
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -202,10 +189,7 @@ fun PlanViewScreen(
             AppTopBar(
                 "行程", subtitle = trip?.name, onBack = actions.back,
                 actions = {
-                    if (trip != null && item != null) SimplifiedToggle(simplified) {
-                        simplified = it
-                        TripPrefs.setSimplified(context, trip.uuid, it)
-                    }
+                    if (trip != null && item != null) SimplifiedToggle(trip)
                     if (canEdit && item != null) {
                         IconButton(actions.edit) { Icon(Icons.Rounded.Edit, "編輯") }
                         IconButton({ confirmDelete = true }) { Icon(Icons.Rounded.DeleteOutline, "刪除") }
@@ -228,7 +212,7 @@ fun PlanViewScreen(
                     IconTile(style.icon, style.color, size = 48.dp, corner = 14.dp)
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
-                        SelectionContainer { Text(p.title, style = MaterialTheme.typography.titleLarge) }
+                        CopySelection(simplified) { Text(p.title, style = MaterialTheme.typography.titleLarge) }
                         Text(
                             (p.date?.let { "Day ${it - t.startDate + 1} · ${fmtShortDate(it)}" } ?: "待排") + (p.minuteOfDay?.let { " · ${fmtTime(it)}" } ?: ""),
                             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -256,7 +240,7 @@ fun PlanViewScreen(
                 if (p.location.isNotBlank()) add(Triple(Icons.Rounded.Place, "地點", p.location))
                 if (spent > 0) add(Triple(Icons.Rounded.ReceiptLong, "已花", fmtMoney(spent)))
             }
-            if (lines.isNotEmpty()) DetailCard(lines, onCopy = copy, copyable = setOf("地點"))
+            if (lines.isNotEmpty()) DetailCard(lines, onCopy = copy, copyable = setOf("地點"), simplified = simplified)
 
             if (p.note.isNotBlank()) {
                 LedgerCard(Modifier.fillMaxWidth(), padding = PaddingValues(14.dp)) {
@@ -267,7 +251,7 @@ fun PlanViewScreen(
                         CopyButton("筆記") { copy("筆記", p.note) }
                     }
                     Spacer(Modifier.height(6.dp))
-                    SelectionContainer { LinkText(p.note) }
+                    CopySelection(simplified) { LinkText(p.note) }
                     if (canEdit && p.note.lines().count { it.isNotBlank() } >= 2) {
                         Spacer(Modifier.height(10.dp))
                         OutlinedButton({ splitting = true }, Modifier.fillMaxWidth().heightIn(min = 46.dp), shape = RoundedCornerShape(14.dp)) {

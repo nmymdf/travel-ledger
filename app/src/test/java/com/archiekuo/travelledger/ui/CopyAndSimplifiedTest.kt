@@ -11,6 +11,10 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.withKeyDown
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -44,7 +48,7 @@ import org.robolectric.annotation.Config
  * editor follows the navigation app until it is chosen.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(qualifiers = "w411dp-h1600dp")
+@Config(qualifiers = "w411dp-h1600dp", shadows = [NoMagnifierShadow::class])
 @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
 class CopyAndSimplifiedTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
@@ -350,5 +354,93 @@ class CopyAndSimplifiedTest {
         rule.onNodeWithContentDescription("複製當日筆記").performClick()
         rule.waitForIdle()
         assertEquals("明洞餃子", clip())
+    }
+
+    // ---- v0.10.12: the phone's own 「複製」 after a long-press converts too; 「簡」 on the day note ----
+
+    /**
+     * Long-press [text] (as a person would; it selects the word there), then copy the selection the way the
+     * phone's 「複製」 button on it does: both run the selection's copy, which writes through the screen's clipboard.
+     * The clipboard is emptied first, so nothing left from an earlier copy can pass for this one.
+     */
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    private fun longPressAndCopy(text: String) {
+        (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("", "(空)"))
+        val node = rule.onNode(hasText(text) and SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
+        node.performTouchInput { longClick(center) }
+        rule.waitForIdle()
+        node.performKeyInput { withKeyDown(androidx.compose.ui.input.key.Key.CtrlLeft) { pressKey(androidx.compose.ui.input.key.Key.C) } }
+        rule.waitForIdle()
+    }
+
+    /** A long-press selects a word; what was copied must be a part of [whole] (and be what the message shows). */
+    private fun assertCopiedPartOf(whole: String) {
+        val c = clip()
+        assertTrue("copied: $c", c != null && c != "(空)" && c.isNotBlank() && whole.contains(c))
+        assertEquals("已複製:$c", toast())
+    }
+
+    @Test fun longPressCopyIsSimplifiedWhenOn() {
+        show(Trip(1, "廣州", 19884, 19889, navApp = "amap"), plan.copy(title = "天字碼頭「珠江夜遊」"))
+        longPressAndCopy("天字碼頭「珠江夜遊」")
+        assertCopiedPartOf("天字码头「珠江夜游」")
+        assertTrue(clip(), clip()!!.contains("游")) // the word in the middle, converted
+    }
+
+    @Test fun longPressCopyOfPlaceAndNote() {
+        show(Trip(1, "上海", 19884, 19889, navApp = "amap"))
+        longPressAndCopy("上海市黃浦區中山東一路")
+        assertCopiedPartOf("上海市黄浦区中山东一路")
+        longPressAndCopy(note)
+        assertCopiedPartOf("门票 80 元,官网 $url 记得带护照")
+    }
+
+    @Test fun longPressCopyAsWrittenWhenOff() {
+        show(Trip(1, "首爾", 19884, 19889, navApp = "naver"), plan.copy(title = "天字碼頭「珠江夜遊」"))
+        longPressAndCopy("天字碼頭「珠江夜遊」")
+        assertCopiedPartOf("天字碼頭「珠江夜遊」")
+        assertTrue(clip(), clip()!!.contains("遊"))
+    }
+
+    @Test fun longPressFollowsTheToggle() {
+        val trip = Trip(1, "廣州", 19884, 19889, navApp = "google")
+        show(trip, plan.copy(title = "天字碼頭「珠江夜遊」"))
+        longPressAndCopy("天字碼頭「珠江夜遊」")
+        assertTrue(clip(), clip()!!.contains("遊"))
+        rule.onNodeWithContentDescription("導航和複製用簡體字:關").performClick()
+        rule.waitForIdle()
+        longPressAndCopy("天字碼頭「珠江夜遊」")
+        assertTrue(clip(), clip()!!.contains("游"))
+    }
+
+    @Test fun dayNoteHasTheToggle() {
+        val trip = Trip(1, "廣州", 19884, 19889, navApp = "google")
+        rule.setContent { AppTheme { DayNoteCard("天字碼頭 18:00 集合", startOpen = true, canEdit = true, trip = trip) {} } }
+        rule.onNodeWithContentDescription("複製當日筆記").performClick()
+        rule.waitForIdle()
+        assertEquals("天字碼頭 18:00 集合", clip())
+
+        rule.onNodeWithContentDescription("導航和複製用簡體字:關").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("導航和複製用簡體字:開").assertExists()
+        assertEquals(true, TripPrefs.simplifiedChoice(context, trip.uuid)) // the same setting as on the plan
+        // Copying still works with it on: the button, and the phone's own copy after a long-press.
+        rule.onNodeWithContentDescription("複製當日筆記").performClick()
+        rule.waitForIdle()
+        assertEquals("天字码头 18:00 集合", clip())
+        longPressAndCopy("天字碼頭 18:00 集合")
+        assertCopiedPartOf("天字码头 18:00 集合")
+    }
+
+    @Test fun dayNoteToggleFollowsAChangeElsewhere() {
+        val trip = Trip(1, "廣州", 19884, 19889, navApp = "google")
+        rule.setContent { AppTheme { DayNoteCard("天字碼頭", startOpen = true, canEdit = false, trip = trip) {} } }
+        rule.onNodeWithContentDescription("導航和複製用簡體字:關").assertExists()
+        rule.runOnIdle { TripPrefs.setSimplified(context, trip.uuid, true) } // e.g. switched on a plan
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("導航和複製用簡體字:開").assertExists()
+        rule.onNodeWithContentDescription("複製當日筆記").performClick()
+        rule.waitForIdle()
+        assertEquals("天字码头", clip())
     }
 }
