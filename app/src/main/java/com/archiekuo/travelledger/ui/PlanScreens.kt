@@ -751,7 +751,7 @@ fun DayNoteCard(text: String, startOpen: Boolean = false, canEdit: Boolean, trip
         }
         if (open) {
             // Long-press selects part of it to copy (as written).
-            CopySelection(simplified) { LinkText(text, Modifier.padding(top = 4.dp, end = 10.dp), style = MaterialTheme.typography.bodyMedium.copy(color = cs.onSurface)) }
+            PhraseText(text, simplified, Modifier.fillMaxWidth().padding(top = 4.dp, end = 10.dp), style = MaterialTheme.typography.bodyMedium, color = cs.onSurface)
         }
     }
 }

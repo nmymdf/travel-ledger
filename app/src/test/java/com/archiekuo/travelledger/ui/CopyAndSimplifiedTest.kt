@@ -23,6 +23,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.performTouchInput
@@ -290,61 +292,20 @@ class CopyAndSimplifiedTest {
 
     private val list = "1. 外灘\n2、豫園 上海市黃浦區安仁街137號\n\n・南翔饅頭店"
 
-    @Test fun pickOneLineOfANote() {
+    @Test fun copyButtonCopiesAllAtOnce() {
+        // No more "要哪一段?": the button takes everything; a part is taken with a long-press.
         show(Trip(1, "上海", 19884, 19889, navApp = "amap"), plan.copy(note = list))
         copy("筆記")
-        rule.onNodeWithText("複製筆記:要哪一段?").assertExists()
-        // Shown as they will be copied: Simplified, without the list markers.
-        rule.onNodeWithText("外滩").assertExists()
-        rule.onNodeWithText("豫园 上海市黄浦区安仁街137号").assertExists()
-        rule.onNodeWithText("南翔馒头店").performClick()
-        rule.waitForIdle()
-        assertEquals("南翔馒头店", clip())
-        rule.onNodeWithText("複製筆記:要哪一段?").assertDoesNotExist()
+        assertEquals("1. 外滩\n2、豫园 上海市黄浦区安仁街137号\n\n・南翔馒头店", clip())
+        rule.onNodeWithText("要哪一段", substring = true).assertDoesNotExist()
+    }
 
-        copy("筆記")
-        rule.onNodeWithText("全部").performClick()
+    @Test fun dayNoteCopyButton() {
+        val trip = Trip(1, "上海", 19884, 19889, navApp = "amap")
+        rule.setContent { AppTheme { DayNoteCard(list, startOpen = true, canEdit = true, trip = trip) {} } }
+        rule.onNodeWithContentDescription("複製當日筆記").performClick()
         rule.waitForIdle()
         assertEquals("1. 外滩\n2、豫园 上海市黄浦区安仁街137号\n\n・南翔馒头店", clip())
-
-        copy("筆記")
-        rule.onNodeWithText("取消").performClick()
-        rule.waitForIdle()
-        rule.onNodeWithText("複製筆記:要哪一段?").assertDoesNotExist()
-    }
-
-    @Test fun pickOneLineAsWrittenOnOtherTrips() {
-        show(Trip(1, "首爾", 19884, 19889, navApp = "naver"), plan.copy(note = list))
-        copy("筆記")
-        rule.onNodeWithText("豫園 上海市黃浦區安仁街137號").performClick()
-        rule.waitForIdle()
-        assertEquals("豫園 上海市黃浦區安仁街137號", clip())
-    }
-
-    @Test fun piecesOfAText() {
-        assertEquals(listOf("外灘", "豫園 上海市黃浦區安仁街137號", "南翔饅頭店"), copyPieces(list))
-        assertEquals(listOf("外灘"), copyPieces("  外灘  "))
-        assertEquals(listOf("A", "B", "C", "D", "E", "F", "G"), copyPieces("(1) A\n3) B\n- C\n* D\n● E\n10. F\n• G"))
-        // Not list markers: dates, numbered exits, prices.
-        assertEquals(listOf("2024.6.1 出發", "3號出口", "1.5 公里", "80 元"), copyPieces("2024.6.1 出發\n3號出口\n1.5 公里\n80 元"))
-        assertEquals(listOf("外灘"), copyPieces("外灘\n外灘")) // the same line once
-        assertEquals(emptyList<String>(), copyPieces("\n  \n"))
-    }
-
-    @Test fun dayNoteCopies() {
-        val trip = Trip(1, "上海", 19884, 19889, navApp = "amap")
-        var text by androidx.compose.runtime.mutableStateOf("明天早上 8 點飯店大廳集合")
-        rule.setContent { AppTheme { DayNoteCard(text, startOpen = true, canEdit = true, trip = trip) {} } }
-        rule.onNodeWithContentDescription("複製當日筆記").performClick()
-        rule.waitForIdle()
-        assertEquals("明天早上 8 点饭店大厅集合", clip())
-
-        text = list
-        rule.waitForIdle()
-        rule.onNodeWithContentDescription("複製當日筆記").performClick()
-        rule.onNodeWithText("外滩").performClick()
-        rule.waitForIdle()
-        assertEquals("外滩", clip())
     }
 
     @Test fun dayNoteOnASharedTripCopiesToo() {
@@ -356,61 +317,129 @@ class CopyAndSimplifiedTest {
         assertEquals("明洞餃子", clip())
     }
 
-    // ---- v0.10.12: the phone's own 「複製」 after a long-press converts too; 「簡」 on the day note ----
+    // ---- long-press: selects the phrase there; the phone's 「複製」 follows 簡 ----
+
+    private fun textNode(whole: String) =
+        rule.onNode(hasText(whole) and SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
+
+    /** Long-press the middle of [piece] inside the text showing [whole], as a person would. */
+    private fun longPress(whole: String, piece: String) {
+        val node = textNode(whole)
+        val results = mutableListOf<TextLayoutResult>()
+        node.fetchSemanticsNode().config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(results)
+        val at = whole.indexOf(piece).also { require(it >= 0) } + piece.length / 2
+        val box = results.single().getBoundingBox(at)
+        node.performTouchInput { longClick(Offset(box.center.x, box.center.y)) }
+        rule.waitForIdle()
+    }
+
+    /** What is selected in the text showing [whole]. */
+    private fun selected(whole: String): String {
+        val r = textNode(whole).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.TextSelectionRange]
+        return whole.substring(r.min, r.max)
+    }
 
     /**
-     * Long-press [text] (as a person would; it selects the word there), then copy the selection the way the
-     * phone's 「複製」 button on it does: both run the selection's copy, which writes through the screen's clipboard.
-     * The clipboard is emptied first, so nothing left from an earlier copy can pass for this one.
+     * Copy the selection with the 「複製」 the phone shows on it (the same copy action). The clipboard is emptied
+     * first, so nothing left from an earlier copy can pass for this one.
      */
     @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
-    private fun longPressAndCopy(text: String) {
+    private fun copySelection(whole: String) {
         (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("", "(空)"))
-        val node = rule.onNode(hasText(text) and SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
-        node.performTouchInput { longClick(center) }
-        rule.waitForIdle()
-        node.performKeyInput { withKeyDown(androidx.compose.ui.input.key.Key.CtrlLeft) { pressKey(androidx.compose.ui.input.key.Key.C) } }
+        textNode(whole).performSemanticsAction(SemanticsActions.CopyText)
         rule.waitForIdle()
     }
 
-    /** A long-press selects a word; what was copied must be a part of [whole] (and be what the message shows). */
-    private fun assertCopiedPartOf(whole: String) {
-        val c = clip()
-        assertTrue("copied: $c", c != null && c != "(空)" && c.isNotBlank() && whole.contains(c))
-        assertEquals("已複製:$c", toast())
+    private fun longPressAndCopy(whole: String, piece: String) {
+        longPress(whole, piece)
+        copySelection(whole)
     }
 
-    @Test fun longPressCopyIsSimplifiedWhenOn() {
+    @Test fun longPressSelectsTheWholePlaceOrAddress() {
+        show(Trip(1, "上海", 19884, 19889, navApp = "amap"), plan.copy(note = list))
+        longPress(list, "饅頭")
+        assertEquals("南翔饅頭店", selected(list))
+        copySelection(list)
+        assertEquals("南翔馒头店", clip())
+        assertEquals("已複製:南翔馒头店", toast())
+
+        longPressAndCopy(list, "黃浦")
+        assertEquals("上海市黄浦区安仁街137号", clip())
+        longPressAndCopy(list, "豫")
+        assertEquals("豫园", clip())
+        longPressAndCopy(list, "外")
+        assertEquals("外滩", clip())
+    }
+
+    @Test fun longPressOnTheNameStopsAtPunctuation() {
         show(Trip(1, "廣州", 19884, 19889, navApp = "amap"), plan.copy(title = "天字碼頭「珠江夜遊」"))
-        longPressAndCopy("天字碼頭「珠江夜遊」")
-        assertCopiedPartOf("天字码头「珠江夜游」")
-        assertTrue(clip(), clip()!!.contains("游")) // the word in the middle, converted
+        longPressAndCopy("天字碼頭「珠江夜遊」", "夜遊")
+        assertEquals("珠江夜游", clip())
+        longPressAndCopy("天字碼頭「珠江夜遊」", "碼頭")
+        assertEquals("天字码头", clip())
     }
 
-    @Test fun longPressCopyOfPlaceAndNote() {
-        show(Trip(1, "上海", 19884, 19889, navApp = "amap"))
-        longPressAndCopy("上海市黃浦區中山東一路")
-        assertCopiedPartOf("上海市黄浦区中山东一路")
-        longPressAndCopy(note)
-        assertCopiedPartOf("门票 80 元,官网 $url 记得带护照")
+    @Test fun longPressOnThePlace() {
+        show(Trip(1, "上海", 19884, 19889, navApp = "amap"), plan.copy(location = "南京東路步行街 黃浦區"))
+        longPressAndCopy("南京東路步行街 黃浦區", "步行")
+        assertEquals("南京东路步行街", clip())
     }
 
-    @Test fun longPressCopyAsWrittenWhenOff() {
+    @Test fun longPressCopiesAsWrittenWhenOff() {
         show(Trip(1, "首爾", 19884, 19889, navApp = "naver"), plan.copy(title = "天字碼頭「珠江夜遊」"))
-        longPressAndCopy("天字碼頭「珠江夜遊」")
-        assertCopiedPartOf("天字碼頭「珠江夜遊」")
-        assertTrue(clip(), clip()!!.contains("遊"))
+        longPressAndCopy("天字碼頭「珠江夜遊」", "夜遊")
+        assertEquals("珠江夜遊", clip())
+        assertEquals("已複製:珠江夜遊", toast())
     }
 
     @Test fun longPressFollowsTheToggle() {
         val trip = Trip(1, "廣州", 19884, 19889, navApp = "google")
         show(trip, plan.copy(title = "天字碼頭「珠江夜遊」"))
-        longPressAndCopy("天字碼頭「珠江夜遊」")
-        assertTrue(clip(), clip()!!.contains("遊"))
+        longPressAndCopy("天字碼頭「珠江夜遊」", "夜遊")
+        assertEquals("珠江夜遊", clip())
         rule.onNodeWithContentDescription("導航和複製用簡體字:關").performClick()
         rule.waitForIdle()
-        longPressAndCopy("天字碼頭「珠江夜遊」")
-        assertTrue(clip(), clip()!!.contains("游"))
+        longPressAndCopy("天字碼頭「珠江夜遊」", "夜遊")
+        assertEquals("珠江夜游", clip())
+    }
+
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    @Test fun adjustingTheSelectionIsKept() {
+        // After the phrase is selected, moving the handles (here: setting the selection) is not undone.
+        show(Trip(1, "上海", 19884, 19889, navApp = "amap"), plan.copy(note = list))
+        longPress(list, "黃浦")
+        assertEquals("上海市黃浦區安仁街137號", selected(list))
+        val start = list.indexOf("黃浦區")
+        textNode(list).performTextInputSelection(androidx.compose.ui.text.TextRange(start, start + 3))
+        rule.waitForIdle()
+        assertEquals("黃浦區", selected(list))
+        copySelection(list)
+        assertEquals("黄浦区", clip())
+    }
+
+    @Test fun phoneNumberInTheNoteStillDials() {
+        val withPhone = "訂位電話 020-8333-1234 晚上 7 點"
+        show(Trip(1, "廣州", 19884, 19889, navApp = "amap"), plan.copy(note = withPhone))
+        val node = rule.onNode(hasText(withPhone) and SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult))
+        val results = mutableListOf<TextLayoutResult>()
+        node.fetchSemanticsNode().config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(results)
+        val box = results.single().getBoundingBox(withPhone.indexOf("8333"))
+        node.performTouchInput { click(Offset(box.center.x, box.center.y)) }
+        val started: Intent = shadowOf(rule.activity).nextStartedActivity!!
+        assertEquals(Intent.ACTION_DIAL, started.action)
+        assertEquals("tel:02083331234", started.dataString)
+        // Long-pressing it selects the whole number, to copy.
+        longPressAndCopy(withPhone, "8333")
+        assertEquals("020-8333-1234", clip())
+        assertNull("a long-press does not dial", shadowOf(rule.activity).nextStartedActivity)
+    }
+
+    @Test fun tappingPlainWordsOpensNothing() {
+        show(Trip(1, "上海", 19884, 19889, navApp = "amap"), plan.copy(note = list))
+        val node = textNode(list)
+        node.performTouchInput { click(center) }
+        rule.waitForIdle()
+        assertNull(shadowOf(rule.activity).nextStartedActivity)
     }
 
     @Test fun dayNoteHasTheToggle() {
@@ -428,8 +457,8 @@ class CopyAndSimplifiedTest {
         rule.onNodeWithContentDescription("複製當日筆記").performClick()
         rule.waitForIdle()
         assertEquals("天字码头 18:00 集合", clip())
-        longPressAndCopy("天字碼頭 18:00 集合")
-        assertCopiedPartOf("天字码头 18:00 集合")
+        longPressAndCopy("天字碼頭 18:00 集合", "碼頭")
+        assertEquals("天字码头", clip())
     }
 
     @Test fun dayNoteToggleFollowsAChangeElsewhere() {

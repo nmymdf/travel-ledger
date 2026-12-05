@@ -4,7 +4,7 @@
 >
 > **檔案格式(.zip)完全沒有變**,iPhone 1.0.0 和現在的 Android 可以照常互傳;以下都是畫面與行為的改動。
 >
-> 最後更新:2026-12-05(Android v0.10.12、電腦行程桌 v1.4)
+> 最後更新:2026-12-05(Android v0.10.13、電腦行程桌 v1.4)
 
 ## 怎麼把這些改動拿到 ios 分支
 
@@ -44,6 +44,7 @@ git merge upstream/claude/confident-volta-6rsegv
 | v0.10.10 | **複製文字**:行程內容的名稱、地點、筆記可長按選取,三處各有「複製」按鈕。**導航和複製用簡體字**:編輯旅程「導航軟體」下方的開關,存在手機本機(不進檔案),沒設定時選高德地圖就是開;開時導航與複製按鈕的文字轉簡體(OpenCC 字表直接用 Android 的 `assets/opencc/tw2cn.txt`) | 6 節「導航和複製用簡體字」、11.H「行程內容頁」 | `logic/Simplified.kt`、`ui/MapLauncher.kt` `TripPrefs`/`outgoingText`、`SimplifiedTest`、`CopyAndSimplifiedTest` |
 | v0.10.11 | 行程內容右上「簡」切換鈕(唯讀旅程也有);複製提示顯示內容;多行時「要哪一段?」;當日筆記可複製 | 11.H「行程內容頁」 | `ui/Copy.kt`、`CopyAndSimplifiedTest` |
 | v0.10.12 | 長按選取後的「複製」也照「簡」轉換並顯示提示;當日筆記卡也有「簡」 | 11.H「行程內容頁」 | `ui/Copy.kt` `CopySelection`、`CopyAndSimplifiedTest` |
+| v0.10.13 | 長按自動選取按下去那一句(到空格/標點為止,網址電話整段);複製按鈕直接複製整段(拿掉「要哪一段?」) | 11.H「行程內容頁」 | `logic/Phrase.kt`、`PhraseTest`、`ui/Copy.kt` `PhraseText` |
 | v0.10.8 | 記一筆**金額 0 可以存**(有輸入、結果 ≥ 0;空白或負數不行);計算機上方拖曳調高度的橫槓請做得明顯(Android:觸控 30dp、橫槓 72×6) | 11.F「儲存規則」「計算機」 | `LedgerFlowTest.zeroCanBeSaved`、`ui/Keypad.kt` |
 | v0.10.7 | **鍵盤不能擋住正在輸入的欄位**:記一筆的備註、編輯行程的筆記、編輯旅程下方的欄位(Android 曾經被擋住)。SwiftUI 通常會自動處理,請在真機上確認一次 | — | `ui/KeyboardCoverTest` |
 

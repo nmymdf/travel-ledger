@@ -73,7 +73,7 @@ private fun DetailLine(icon: ImageVector, label: String, value: String, onCopy: 
         Spacer(Modifier.width(12.dp))
         Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(72.dp))
         // Long-press selects the text to copy part of it (as written); the copy button takes all of it.
-        Box(Modifier.weight(1f)) { CopySelection(simplified) { LinkText(value, Modifier.fillMaxWidth()) } }
+        PhraseText(value, simplified, Modifier.weight(1f))
         if (onCopy != null) CopyButton(label, onCopy)
     }
 }
@@ -212,7 +212,7 @@ fun PlanViewScreen(
                     IconTile(style.icon, style.color, size = 48.dp, corner = 14.dp)
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
-                        CopySelection(simplified) { Text(p.title, style = MaterialTheme.typography.titleLarge) }
+                        PhraseText(p.title, simplified, style = MaterialTheme.typography.titleLarge)
                         Text(
                             (p.date?.let { "Day ${it - t.startDate + 1} · ${fmtShortDate(it)}" } ?: "待排") + (p.minuteOfDay?.let { " · ${fmtTime(it)}" } ?: ""),
                             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -251,7 +251,7 @@ fun PlanViewScreen(
                         CopyButton("筆記") { copy("筆記", p.note) }
                     }
                     Spacer(Modifier.height(6.dp))
-                    CopySelection(simplified) { LinkText(p.note) }
+                    PhraseText(p.note, simplified)
                     if (canEdit && p.note.lines().count { it.isNotBlank() } >= 2) {
                         Spacer(Modifier.height(10.dp))
                         OutlinedButton({ splitting = true }, Modifier.fillMaxWidth().heightIn(min = 46.dp), shape = RoundedCornerShape(14.dp)) {
